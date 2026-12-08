@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import copy
 import json
+import re
+import urllib.error
+import urllib.request
 from typing import Any
 
 PROVIDER_KEY = "codebuddy"
@@ -179,6 +182,47 @@ class CodeBuddyProvider:
 
     def build_version_command(self, executable: str) -> list[str]:
         return [str(executable or DEFAULT_EXECUTABLE), "--version"]
+
+    def build_list_models_command(self, executable: str) -> list[str]:
+        return [str(executable or DEFAULT_EXECUTABLE), "--help"]
+
+    def parse_models_output(self, stdout: str, stderr: str = "") -> list[str]:
+        cleaned = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", stdout or "")
+        match = re.search(r"Currently supported:\s*\(([^)]+)\)", cleaned, re.DOTALL)
+        if not match:
+            return []
+        return list(dict.fromkeys(item.strip() for item in match.group(1).split(",") if item.strip()))
+
+    def list_models(self, request: dict) -> list[str]:
+        env = request.get("env") if isinstance(request.get("env"), dict) else {}
+        base_url = str(env.get("CODEBUDDY_BASE_URL") or "").strip().rstrip("/")
+        api_key = str(env.get("CODEBUDDY_API_KEY") or env.get("CODEBUDDY_AUTH_TOKEN") or "").strip()
+        if not base_url or not api_key:
+            return []
+        url = f"{base_url}/models" if base_url.endswith("/v1") else f"{base_url}/v1/models"
+        headers = {
+            "Accept": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        }
+        timeout = float(request.get("timeout_seconds") or 15)
+        http_request = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(http_request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"拉取 CodeBuddy 模型列表失败（HTTP {exc.code}）。") from exc
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            raise RuntimeError(f"拉取 CodeBuddy 模型列表失败：{exc}") from exc
+        items = payload.get("data") if isinstance(payload, dict) else payload
+        if not isinstance(items, list):
+            return []
+        models: list[str] = []
+        for item in items:
+            if isinstance(item, dict) and item.get("id"):
+                models.append(str(item["id"]).strip())
+            elif isinstance(item, str) and item.strip():
+                models.append(item.strip())
+        return list(dict.fromkeys(models))
 
     def build_command(self, request: dict) -> dict:
         prompt = str(request.get("prompt") or "")

@@ -468,5 +468,54 @@ class FinalizeTests(unittest.TestCase):
         self.assertEqual(command["temp_files"][0]["rel_path"], "mcp.json")
 
 
+class ListModelsTests(unittest.TestCase):
+    def test_build_list_models_command_and_parse_help_output(self):
+        provider = CodeBuddyProvider()
+        self.assertEqual(provider.build_list_models_command(""), ["codebuddy", "--help"])
+        help_stdout = (
+            "Options:\n"
+            "  --model <model>  Model for the current session. Currently supported:\n"
+            "                   (default-model, deep-model, fast-model)\n"
+        )
+        self.assertEqual(
+            provider.parse_models_output(help_stdout),
+            ["default-model", "deep-model", "fast-model"],
+        )
+
+    def test_list_models_via_custom_base_url(self):
+        from unittest.mock import patch
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"data": [{"id": "glm-5"}, {"id": "deepseek-v3"}]}).encode("utf-8")
+
+        captured = {}
+
+        def fake_urlopen(request, timeout=None):
+            captured["url"] = request.full_url
+            captured["headers"] = dict(request.header_items())
+            return FakeResponse()
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            models = CodeBuddyProvider().list_models({
+                "env": {
+                    "CODEBUDDY_BASE_URL": "https://cb-proxy.example.com",
+                    "CODEBUDDY_API_KEY": "cb-key",
+                },
+            })
+        self.assertEqual(models, ["glm-5", "deepseek-v3"])
+        self.assertEqual(captured["url"], "https://cb-proxy.example.com/v1/models")
+        self.assertEqual(captured["headers"]["Authorization"], "Bearer cb-key")
+
+    def test_list_models_without_base_url_returns_empty_for_cli(self):
+        self.assertEqual(CodeBuddyProvider().list_models({"env": {"CODEBUDDY_API_KEY": "cb-key"}}), [])
+
+
 if __name__ == "__main__":
     unittest.main()
