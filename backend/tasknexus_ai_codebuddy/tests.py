@@ -88,7 +88,17 @@ class MetadataTests(unittest.TestCase):
         self.assertIn("default-model", metadata["suggested_models"])
         self.assertEqual(
             metadata["secret_env_keys"],
-            ["CODEBUDDY_API_KEY", "CODEBUDDY_AUTH_TOKEN", "CODEBUDDY_BASE_URL", "CODEBUDDY_INTERNET_ENVIRONMENT"],
+            ["CODEBUDDY_API_KEY", "CODEBUDDY_AUTH_TOKEN"],
+        )
+        credential_types = {field["key"]: field["type"] for field in metadata["credential_fields"]}
+        self.assertEqual(
+            credential_types,
+            {
+                "CODEBUDDY_API_KEY": "secret",
+                "CODEBUDDY_AUTH_TOKEN": "secret",
+                "CODEBUDDY_BASE_URL": "url",
+                "CODEBUDDY_INTERNET_ENVIRONMENT": "select",
+            },
         )
         self.assertEqual(len(metadata["option_fields"]), 1)
         field = metadata["option_fields"][0]
@@ -442,6 +452,20 @@ class FinalizeTests(unittest.TestCase):
         events = provider.finalize(2, "crashed", state)
         self.assertEqual([event["type"] for event in events], ["delta", "error"])
         self.assertEqual(events[1]["message"], "crashed")
+
+
+    def test_dynamic_mcp_command_and_temp_file(self):
+        provider = CodeBuddyProvider()
+        self.assertTrue(provider.get_metadata()["supports_dynamic_mcp"])
+        command = provider.build_command(
+            {
+                "prompt": "hi",
+                "runtime_dir": "/data/workspaces/1/.tn_runtime/9",
+                "mcp_servers": [{"name": "gat", "transport": "http", "url": "http://backend:8000/mcp", "headers": {}}],
+            }
+        )
+        self.assertIn("--mcp-config", command["argv"])
+        self.assertEqual(command["temp_files"][0]["rel_path"], "mcp.json")
 
 
 if __name__ == "__main__":

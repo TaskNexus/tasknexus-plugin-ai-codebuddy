@@ -38,13 +38,44 @@ _METADATA: dict[str, Any] = {
     "default_executable": DEFAULT_EXECUTABLE,
     "supports_native_session": True,
     "supports_model_override": True,
+    "supports_dynamic_mcp": True,
     "suggested_models": ["default-model", "fast-model", "balanced-model", "primary-model", "deep-model"],
-    "secret_env_keys": [
-        "CODEBUDDY_API_KEY",
-        "CODEBUDDY_AUTH_TOKEN",
-        "CODEBUDDY_BASE_URL",
-        "CODEBUDDY_INTERNET_ENVIRONMENT",
+    "credential_fields": [
+        {
+            "key": "CODEBUDDY_API_KEY",
+            "label": "API Key",
+            "type": "secret",
+            "placeholder": "cb-...",
+            "description": "留空则使用 Runner HOME 中的 CLI 登录态。",
+        },
+        {
+            "key": "CODEBUDDY_AUTH_TOKEN",
+            "label": "Auth Token",
+            "type": "secret",
+            "placeholder": "兼容中转或企业令牌",
+            "description": "兼容中转或企业鉴权令牌（可选）。",
+        },
+        {
+            "key": "CODEBUDDY_BASE_URL",
+            "label": "API Base URL",
+            "type": "url",
+            "placeholder": "https://...",
+            "description": "自定义中转或私有化网关地址；留空使用官方默认地址。",
+        },
+        {
+            "key": "CODEBUDDY_INTERNET_ENVIRONMENT",
+            "label": "网络环境",
+            "type": "select",
+            "choices": [
+                {"value": "", "label": "默认"},
+                {"value": "internal", "label": "internal（内网）"},
+                {"value": "iOA", "label": "iOA"},
+            ],
+            "default": "",
+            "description": "企业网络环境标识，留空不注入。",
+        },
     ],
+    "secret_env_keys": ["CODEBUDDY_API_KEY", "CODEBUDDY_AUTH_TOKEN"],
     "option_fields": [
         {
             "key": "skip_permissions",
@@ -173,8 +204,32 @@ class CodeBuddyProvider:
             argv += ["--resume", session_id]
         if skip_permissions:
             argv.append(SKIP_PERMISSIONS_FLAG)
+        temp_files: list[dict[str, str]] = []
+        mcp_servers = request.get("mcp_servers") or []
+        if mcp_servers:
+            runtime_dir = str(request.get("runtime_dir") or "").strip().rstrip("/")
+            if not runtime_dir:
+                raise ValueError("挂载动态 MCP 时缺少 runtime_dir。")
+            mcp_payload: dict[str, Any] = {}
+            for server in mcp_servers:
+                entry: dict[str, Any] = {"type": "http", "url": str(server["url"])}
+                headers = server.get("headers") or {}
+                if headers:
+                    entry["headers"] = {str(k): str(v) for k, v in headers.items()}
+                mcp_payload[str(server["name"])] = entry
+            temp_files.append(
+                {
+                    "rel_path": "mcp.json",
+                    "content": json.dumps({"mcpServers": mcp_payload}, ensure_ascii=False),
+                    "mode": "0600",
+                }
+            )
+            argv += ["--mcp-config", f"{runtime_dir}/mcp.json"]
         argv += extra_args
-        return {"argv": argv, "stdin": prompt}
+        result: dict[str, Any] = {"argv": argv, "stdin": prompt}
+        if temp_files:
+            result["temp_files"] = temp_files
+        return result
 
     # ------------------------------------------------------------------ parse
 
