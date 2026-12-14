@@ -103,6 +103,12 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(len(metadata["option_fields"]), 1)
         field = metadata["option_fields"][0]
         self.assertEqual(field["key"], "skip_permissions")
+        self.assertEqual(field["scope"], "runtime")
+        self.assertEqual(metadata["supported_presets"], {"execution_mode": ["read_only", "workspace_edit", "auto"]})
+        provider = CodeBuddyProvider()
+        self.assertEqual(provider.resolve_presets({"execution_mode": "read_only"}), {"skip_permissions": False})
+        self.assertEqual(provider.resolve_presets({"execution_mode": "workspace_edit"}), {"skip_permissions": False})
+        self.assertEqual(provider.resolve_presets({"execution_mode": "auto"}), {"skip_permissions": True})
         self.assertEqual(field["type"], "bool")
         self.assertIs(field["default"], False)
         self.assertIs(field["dangerous"], True)
