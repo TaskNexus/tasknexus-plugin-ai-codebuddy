@@ -25,7 +25,7 @@ from typing import Any
 
 PROVIDER_KEY = "codebuddy"
 SERVICE_NAME = f"ai.provider.{PROVIDER_KEY}"
-DISPLAY_NAME = "CodeBuddy（WorkBuddy Code）"
+DISPLAY_NAME = "CodeBuddy"
 DEFAULT_EXECUTABLE = "codebuddy"
 STDERR_TAIL_CHARS = 2000
 SKIP_PERMISSIONS_FLAG = "--dangerously-skip-permissions"

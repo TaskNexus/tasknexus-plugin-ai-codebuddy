@@ -80,7 +80,7 @@ class MetadataTests(unittest.TestCase):
     def test_metadata_fields(self):
         metadata = CodeBuddyProvider().get_metadata()
         self.assertEqual(metadata["provider"], "codebuddy")
-        self.assertEqual(metadata["display_name"], "CodeBuddy（WorkBuddy Code）")
+        self.assertEqual(metadata["display_name"], "CodeBuddy")
         self.assertEqual(metadata["icon"], "icon-[ri--robot-2-line]")
         self.assertEqual(metadata["default_executable"], "codebuddy")
         self.assertTrue(metadata["supports_native_session"])
