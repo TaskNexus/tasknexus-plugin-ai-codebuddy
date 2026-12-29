@@ -1,7 +1,7 @@
 {
   "id": "ai_codebuddy",
   "name": "CodeBuddy",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "为 AI 底座插件提供腾讯 CodeBuddy Code（WorkBuddy Code）CLI 适配：命令构造、stream-json 解析与原生续聊（服务 ai.provider.codebuddy）。",
   "author": "TaskNexus",
   "homepage": "https://github.com/TaskNexus/tasknexus-plugin-ai-codebuddy",
@@ -21,6 +21,12 @@
     "entry": "tasknexus_ai_codebuddy.plugin:AiCodeBuddyPlugin",
     "app_label": "",
     "python_path": "backend",
-    "requirements": "backend/requirements.txt"
-  }
+    "requirements": "backend/requirements.txt",
+    "wasm": "wasm/ai_codebuddy.wasm"
+  },
+  "runtime": "wasm",
+  "services": [
+    "ai.provider.codebuddy",
+    "agent.module_provider.ai_codebuddy"
+  ]
 }
